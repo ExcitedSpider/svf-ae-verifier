@@ -63,7 +63,7 @@ The deref property checks that each pointer use targets a stack, global, heap or
 | `deref-call-write` | a destination access reported by overflow as `call-write` | the destination argument |
 | `deref-indirect-call` | a call through a function pointer | the called pointer |
 
-Call accesses include `callee` like their overflow counterparts. Pointer arithmetic is not a site: a GEP on a null or freed pointer is reported only where the result is used.
+Call accesses include `callee` like their overflow counterparts. Pointer arithmetic is not a site. A GEP result is checked where it is used.
 
 The verifier reads the pointer's abstract addresses at the site and classifies each raw address before resolving it to an object. Freed memory must be checked on the raw address, because SVF resolves a freed address to the black-hole object. A null target decides the site even when other targets are unknown.
 
@@ -79,7 +79,7 @@ The verifier reads the pointer's abstract addresses at the site and classifies e
 
 Rows are checked in order, so a site reports the first matching reason. When an address set is available, `targets` records its cardinality as the interval `[n, n]`.
 
-AE retains stack objects after their frames return, so this check misses dangling stack pointers. An uninitialised pointer lowered to LLVM `undef` by `mem2reg` yields a black-hole address and reports `ae-deref-unknown`.
+AE retains stack objects after their frames return, so this check misses dangling stack pointers. AE also drops null and black-hole base addresses at a GEP and maps freed ones to the black hole, so an indexed or field access such as `p[i]` or `p->f` can report `ae-valid-target` when `p` may be null or freed and another target is valid. A plain `*p` is not affected. When `p` is only null or only freed, the access is unproved, with reason `ae-object-unknown` or `ae-deref-unknown` instead of the null or freed reason. See [#24](https://github.com/ExcitedSpider/svf-ae-verifier/issues/24). An uninitialised pointer lowered to LLVM `undef` by `mem2reg` yields a black-hole address and reports `ae-deref-unknown`.
 
 The table differs from SVF's `NullptrDerefDetector` in three ways:
 
