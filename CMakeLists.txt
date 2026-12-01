@@ -78,7 +78,7 @@ if(BUILD_TESTING)
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-schema.cmake")
     endif()
 
-    foreach(property IN ITEMS reach overflow)
+    foreach(property IN ITEMS reach overflow deref)
         file(GLOB cases CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/${property}/*.c"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/${property}/*.ll")
         foreach(case IN LISTS cases)

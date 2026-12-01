@@ -76,7 +76,7 @@ The verifier reads the pointer's abstract addresses at the site and classifies e
 | A possible target is the black hole or resolves to no object | unproved | `ae-deref-unknown` |
 | Every possible target is a stack, global, heap or function object | proved | `ae-valid-target` |
 
-Rows are checked in order, so a site reports the first matching reason.
+Rows are checked in order, so a site reports the first matching reason. When an address set is available, `targets` records its cardinality as the interval `[n, n]`.
 
 The table differs from SVF's `NullptrDerefDetector` in three ways:
 

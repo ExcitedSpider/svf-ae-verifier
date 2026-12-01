@@ -21,7 +21,7 @@ Each site has `property`, `kind`, `location`, `verdict`, `reason` and `evidence`
 
 The overflow kinds `load` and `store` identify ordinary memory instructions. `call-read` and `call-write` identify separate accesses at an annotated call and include the SVF callee name in `callee`.
 
-The deref kinds `deref-load`, `deref-store`, `deref-call-read`, `deref-call-write` and `deref-indirect-call` mirror those sites, and the call kinds include `callee`. Deref reasons are `ae-no-state`, `ae-object-unknown`, `ae-invalid-if-reached`, `ae-freed-if-reached`, `ae-deref-unknown` and `ae-valid-target`.
+The deref kinds `deref-load`, `deref-store`, `deref-call-read`, `deref-call-write` and `deref-indirect-call` mirror those sites, and the call kinds include `callee`. Deref reasons are `ae-no-state`, `ae-object-unknown`, `ae-invalid-if-reached`, `ae-freed-if-reached`, `ae-deref-unknown` and `ae-valid-target`. When an address set is available, `targets` records its cardinality as the interval `[n, n]`.
 
 Evidence contains named intervals, represented by two inclusive bounds or null for unavailable values. Finite bounds are JSON integers. Infinite bounds use the strings `"-inf"` and `"+inf"`. Overflow evidence uses load/store `width`, call `length`, and per-target `offset.<object-id>` and `size.<object-id>`, all in bytes. SVF object IDs are local to the run. The reason `ae-length-unknown` indicates that AE did not supply enough usable byte-length evidence to decide the call access. Deref evidence has one key, `targets`, the number of abstract addresses AE gives the pointer.
 

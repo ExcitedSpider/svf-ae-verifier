@@ -21,3 +21,6 @@
 - 2026-11-25 AEDT. The pinned Podman build passed 50 schema-checked CTest checks, including capped-size fixtures at the default limit and at 1024 in all three AE modes.
 - 2026-11-26 AEDT. Separated target layout facts and allocator sizing from the AE state view; property checks receive the facts explicitly.
 - 2026-11-26 AEDT. The amd64 runtime image installs the i386 libc development headers so `clang -m32` inputs compile; the release smoke test compiles and verifies an ILP32 program on amd64.
+- 2026-12-01 AEDT. Pinned SVF distinguishes raw null (0x7f000000) from black hole (0x7f000002). Both the undefined external and the integer-to-pointer cast produced one black-hole address in all three modes. The mixed null/global and null/function pointers each had two targets and reported `ae-invalid-if-reached`.
+- 2026-12-01 AEDT. Function addresses resolve to `FunObjVar`, a subclass of `BaseObjVar`. All modes proved the single-target indirect call. After `if (q) { *q = 2; free(q); }`, the merged load saw just the freed allocation. The loop store also saw the freed allocation-site object at the fixpoint.
+- 2026-12-01 AEDT. Podman CTest passed 89 checks, including 21 deref and 60 unchanged overflow cases. The schema-valid combined report for `targets.c` paired all five overflow accesses with deref sites at the same locations.

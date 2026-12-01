@@ -84,7 +84,7 @@
       "minLength": 1
     },
     "propertyName": {
-      "enum": ["reach", "overflow"]
+      "enum": ["reach", "overflow", "deref"]
     },
     "verdict": {
       "description": "proved: every execution AE models satisfies the check. unproved claims nothing; in particular it is not a violation.",
@@ -197,6 +197,10 @@
           }
         },
         {
+          "if": {"properties": {"property": {"const": "deref"}}},
+          "then": {"$ref": "#/$defs/derefSite"}
+        },
+        {
           "if": {
             "properties": {
               "verdict": {
@@ -207,7 +211,7 @@
           "then": {
             "properties": {
               "reason": {
-                "enum": ["ae-condition-true", "ae-in-bounds"]
+                "enum": ["ae-condition-true", "ae-in-bounds", "ae-valid-target"]
               }
             }
           },
@@ -215,7 +219,7 @@
             "properties": {
               "reason": {
                 "not": {
-                  "enum": ["ae-condition-true", "ae-in-bounds"]
+                  "enum": ["ae-condition-true", "ae-in-bounds", "ae-valid-target"]
                 }
               }
             }
@@ -245,6 +249,18 @@
           "additionalProperties": {
             "$ref": "#/$defs/interval"
           }
+        }
+      }
+    },
+    "derefSite": {
+      "if": {"properties": {"kind": {"enum": ["deref-call-read", "deref-call-write"]}}},
+      "then": {"required": ["callee"]},
+      "properties": {
+        "kind": {"enum": ["deref-load", "deref-store", "deref-call-read", "deref-call-write", "deref-indirect-call"]},
+        "reason": {"enum": ["ae-no-state", "ae-object-unknown", "ae-invalid-if-reached", "ae-freed-if-reached", "ae-deref-unknown", "ae-valid-target"]},
+        "evidence": {
+          "propertyNames": {"enum": ["targets"]},
+          "additionalProperties": {"$ref": "#/$defs/interval"}
         }
       }
     },
