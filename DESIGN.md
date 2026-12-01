@@ -63,7 +63,7 @@ Extra alarms follow the same split. An access never proved even though AE fixes 
 | `overflow` | loads, stores, and individual read/write accesses at direct calls annotated by SVF as memory operations | every target has a known fixed non-heap size and its access range fits. The property recognizes direct base addresses and single GEPs from a direct base using AE index intervals and target layout. A call also needs a sound byte-length bound. |
 | `deref` | the overflow sites, each with its own `deref-` kind, plus calls through a function pointer | every abstract address of the pointer resolves to a stack, global, heap or function object, so none is null, freed, the black hole or unresolved. Indirect calls require function objects. |
 
-AE retains stack objects after return, so dangling stack pointers can receive `ae-valid-target`. An uninitialised pointer lowered to `undef` reports `ae-deref-unknown`.
+AE retains stack objects after return, so dangling stack pointers can receive `ae-valid-target`. AE also drops invalid GEP base targets, so `p[i]` and `p->f` can receive it when `p` may be null or freed ([#24](https://github.com/ExcitedSpider/svf-ae-verifier/issues/24)). An uninitialised pointer lowered to `undef` reports `ae-deref-unknown`.
 
 Every other situation is `unproved`, with a reason saying what AE saw (for example `ae-must-fail-if-reached` when the condition is `[0, 0]`). Verdicts are `proved` and `unproved` only. `Proved` is sound with respect to AE: every execution AE models satisfies the check. `Unproved` claims nothing; in particular it is not a violation. Reporting violations (`unsafe`) would need evidence beyond AE's state, such as a replayed witness, and is out of scope.
 
