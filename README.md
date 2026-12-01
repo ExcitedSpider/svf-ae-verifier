@@ -1,6 +1,6 @@
 # SVF AE verifier
 
-`svf-verifier` checks reachability assertions and load/store bounds using the final states computed by SVF abstract execution. It emits one JSON report per run with a verdict for each site and each selected property. `proved` means the check holds in the available AE model. `unproved` means the tool did not establish the check.
+`svf-verifier` checks reachability assertions, load/store bounds and pointer validity using the final states computed by SVF abstract execution. It emits one JSON report per run with a verdict for each site and each selected property. `proved` means the check holds in the available AE model. `unproved` means the tool did not establish the check.
 
 SVF-AE computes the abstract-state fixpoint, and the fixpoint must be sound. The verifier takes that state, checks properties against it, and produces the alarms, their locations and the report. See [Responsibilities](DESIGN.md#responsibilities).
 
@@ -56,7 +56,7 @@ opt -S -p=mem2reg example.raw.ll -o example.ll
   -ae-sparsity=sparse example.ll -o report.json)
 ```
 
-Select `reach`, `overflow` or both with `-property=reach,overflow`. Pass `-ae-sparsity=dense`, `semi-sparse` or `sparse`. Dense mode is the SVF default. Omit `-o` to write the report to stdout. Use `--help` for SVF's option list.
+Select any of `reach`, `overflow` and `deref`, for example `-property=reach,overflow,deref`. Pass `-ae-sparsity=dense`, `semi-sparse` or `sparse`. Dense mode is the SVF default. Omit `-o` to write the report to stdout. Use `--help` for SVF's option list.
 
 Exit `0` means analysis and report writing finished, including runs with unproved sites. Exit `1` signals an analysis, input or report failure. Exit `2` signals bad usage.
 
