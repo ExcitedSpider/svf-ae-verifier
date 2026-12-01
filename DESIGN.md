@@ -61,6 +61,7 @@ Extra alarms follow the same split. An access never proved even though AE fixes 
 |---|---|---|
 | `reach` | calls to `__verifier_assert`, `__verifier_eq`, `__verifier_unreachable`, `reach_error` | the check's condition is `[1, 1]` at the call (for `eq`, both operands are the same finite singleton). Error sites always remain unproved. |
 | `overflow` | loads, stores, and individual read/write accesses at direct calls annotated by SVF as memory operations | every target has a known fixed non-heap size and its access range fits. The property recognizes direct base addresses and single GEPs from a direct base using AE index intervals and target layout. A call also needs a sound byte-length bound. |
+| `deref` | the overflow sites, each with its own `deref-` kind, plus calls through a function pointer | every abstract address of the pointer resolves to a live stack, global, heap or function object, so none is null, freed, the black hole or unresolved. |
 
 Every other situation is `unproved`, with a reason saying what AE saw (for example `ae-must-fail-if-reached` when the condition is `[0, 0]`). Verdicts are `proved` and `unproved` only. `Proved` is sound with respect to AE: every execution AE models satisfies the check. `Unproved` claims nothing; in particular it is not a violation. Reporting violations (`unsafe`) would need evidence beyond AE's state, such as a replayed witness, and is out of scope.
 
@@ -81,7 +82,8 @@ The canonical compilation is SVF's usual one: `clang -g -S -emit-llvm -Xclang -d
                      +-------------+-------------+
                      |                           |
                  Property                    StateView
-          (Reachability, BufferOverflow)  (read-only AE queries)
+   (Reachability, BufferOverflow,   (read-only AE queries)
+                Dereference)
                      |                           |
                   SVF IR                   AbstractInterpretation
 ```
@@ -91,7 +93,7 @@ The canonical compilation is SVF's usual one: `clang -g -S -emit-llvm -Xclang -d
 | `StateView` | AE startup and guarded queries of the final state and PAG, including fixed object bounds. The value queries use SVF's virtual def-site lookup in the sparse modes. | Change the final state or trace during a query, or hold target facts. |
 | `TargetFacts` | Plain target layout facts populated by the LLVM layout bridge. | Query AE or include LLVM. |
 | `Property` | An interface: which ICFG nodes are sites, and how one site is decided from a `StateView` and `TargetFacts`. | Know about other properties, files, options or JSON. |
-| `Reachability`, `BufferOverflow` | One file each: site discovery and the verdict table for that property. | Contain evaluation oracles (`SAFE_BUFACCESS`, expected labels, and so on). |
+| `Reachability`, `BufferOverflow`, `Dereference` | One file each: site discovery and the verdict table for that property. | Contain evaluation oracles (`SAFE_BUFACCESS`, expected labels, and so on). |
 | `Result` | A site's location, kind, verdict, reason, and evidence. | Hold property-specific fields. |
 | `Verifier` | Runs the selected properties over the ICFG after AE has finished and groups `Result`s by property, including selected properties with no sites. | Do I/O or set up SVF. |
 | `svf-verifier` (tool) | Options, loading the module, the AE setup, running the `Verifier`, writing the **complete** report. | Decide verdicts. |
@@ -165,7 +167,7 @@ SVF core exposes a node's source location only as a string (`getSourceLoc()`). P
 ## Tool and report
 
 ```
-svf-verifier -property=reach[,overflow] [AE options, e.g. -ae-sparsity=sparse] input.ll [-o report.json]
+svf-verifier -property=reach[,overflow][,deref] [AE options, e.g. -ae-sparsity=sparse] input.ll [-o report.json]
 ```
 
 The tool writes one report per run (stdout by default). It is complete on its own:
@@ -208,12 +210,14 @@ svf-ae-verifier/
 │   ├── Result.hpp                # Verdict, SourceLocation (+ parsing), Evidence, Result
 │   └── properties/
 │       ├── Reachability.hpp      # reach sites + verdict table
-│       └── BufferOverflow.hpp    # overflow sites + verdict table
+│       ├── BufferOverflow.hpp    # overflow sites + verdict table
+│       └── Dereference.hpp       # deref sites + verdict table
 ├── schema/
 │   └── report.schema.json        # JSON Schema of the report; ctest validates every report against it
 ├── tests/
 │   ├── reach/*.c                 # each file states its expected verdicts
 │   ├── overflow/*.c
+│   ├── deref/*.c
 │   ├── schema/invalid/*.json     # reports the schema must reject
 │   └── validate-report.py        # schema check used by ctest
 └── docs/
@@ -248,6 +252,7 @@ Evaluation uses [SAAV-Bench](https://github.com/ExcitedSpider/SAAV-Bench), which
 | SAAV-Bench alarm class | Property | Verifier result → SAAV-Bench verdict |
 |---|---|---|
 | `out-of-bounds` (Juliet buffer CWEs) | `overflow`, the access at the alarm's location | `proved` → `refuted`; `unproved` → `inconclusive` |
+| `invalid-dereference` (SV-COMP programs labelled memory-safe) | `deref`, the use at the alarm's location | `proved` → `refuted`; `unproved` → `inconclusive` |
 | `assertion` (an injected `benchmark_assert(0)` at each SV-COMP `reach_error` call) | `reach` | see the note below |
 
 The verifier never says `confirmed`, because `unproved` is not a violation. A failed run (non-zero exit) maps to `crashed`, `timeout` or `unsupported` as SAAV-Bench defines them.

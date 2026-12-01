@@ -1,6 +1,6 @@
 # Properties
 
-Both properties decide sites from SVF's final abstract execution state and the associated SVF IR. The verdicts are `proved` and `unproved`. An unproved site may satisfy the property. A reason describes the evidence AE exposed. A property is proved when all its sites are proved, including when the property has no sites.
+All properties decide sites from SVF's final abstract execution state and the associated SVF IR. The verdicts are `proved` and `unproved`. An unproved site may satisfy the property. A reason describes the evidence AE exposed. A property is proved when all its sites are proved, including when the property has no sites.
 
 ## Reach
 
@@ -50,3 +50,38 @@ Phi and pointer-copy inputs are followed and their per-object offsets joined. An
 | A possible target has a modeled access range entirely outside the allowed bounds or crossing a bound for all its modeled offsets | unproved | `ae-out-of-bounds-if-reached` |
 | Every modeled target's full access range fits | proved | `ae-in-bounds` |
 | Other bounds evidence, including missing offsets, sizes or widths. | unproved | `ae-bounds-unknown` |
+
+## Deref
+
+The deref property checks that each pointer use targets a live object. Its sites are the overflow sites plus indirect calls, and each has its own kind, so a load or store selected by both properties yields one overflow site and one deref site.
+
+| Kind | Site | Pointer checked |
+|---|---|---|
+| `deref-load` | a load reported by overflow as `load` | the address operand |
+| `deref-store` | a store reported by overflow as `store` | the address operand |
+| `deref-call-read` | a source access reported by overflow as `call-read` | the source argument |
+| `deref-call-write` | a destination access reported by overflow as `call-write` | the destination argument |
+| `deref-indirect-call` | a call through a function pointer | the called pointer |
+
+Call accesses include `callee` like their overflow counterparts. Pointer arithmetic is not a site: a GEP on a null or freed pointer is reported only where the result is used.
+
+The verifier reads the pointer's abstract addresses at the site and classifies each raw address before resolving it to an object. Freed memory must be checked on the raw address, because SVF resolves a freed address to the black-hole object. A null target decides the site even when other targets are unknown.
+
+| Final state at the site | Verdict | Reason |
+|---|---|---|
+| No recorded state | unproved | `ae-no-state` |
+| The pointer has no address value, or its address set is empty | unproved | `ae-object-unknown` |
+| A possible target is the null address | unproved | `ae-invalid-if-reached` |
+| A possible target is freed | unproved | `ae-freed-if-reached` |
+| A possible target is the black hole or resolves to no object | unproved | `ae-deref-unknown` |
+| Every possible target is a stack, global, heap or function object | proved | `ae-valid-target` |
+
+Rows are checked in order, so a site reports the first matching reason.
+
+The table differs from SVF's `NullptrDerefDetector` in three ways:
+
+- **Bottom is not uninitialised.** A bottom or empty value means AE has no information. In the sparse modes a def-site lookup that finds nothing also yields bottom, and the detector's test also matches integer values. Such sites report `ae-object-unknown`.
+- **The black hole is unknown, not invalid.** SVF uses it for unmodelled external results and integer-to-pointer casts, and dense AE uses it for a pointer with no recorded value. Such sites report `ae-deref-unknown`.
+- **Freed has its own reason.** AE's freed set only grows, joins by union, and holds one object per allocation site. After a `free` in a loop, a later allocation from the same site is reported as freed. `ae-freed-if-reached` keeps this over-approximation separate from null targets.
+
+The verifier reads values only through queries that require a recorded value, so a missing value is never turned into a black hole. Invalid frees, double frees and leaks are out of scope.
