@@ -1,6 +1,7 @@
 #pragma once
 
-#include "MemoryCalls.hpp"
+#include "../Property.hpp"
+#include "../MemoryAccesses.hpp"
 
 namespace SVF {
 
@@ -10,7 +11,14 @@ public:
 
     std::vector<Site> sites(const ICFG& icfg) const override
     {
-        return memorySites(icfg, true);
+        std::vector<Site> result;
+        for (const auto& access : memoryAccesses(icfg))
+            result.push_back({access.node, access.stmt, "deref-" + std::string(access.kind),
+                              std::nullopt, access.callee});
+        for (const auto& [id, node] : icfg)
+            if (const auto* call = SVFUtil::dyn_cast<CallICFGNode>(node); call && call->isIndirectCall())
+                result.push_back({node, nullptr, "deref-indirect-call"});
+        return result;
     }
 
     Result check(const Site& site, const StateView& state, const TargetFacts&) const override
@@ -28,6 +36,7 @@ public:
             return result;
 
         bool freed = false;
+        bool nonFunction = false;
         bool unknown = false;
         for (auto address : *targets)
         {
@@ -38,11 +47,17 @@ public:
             }
             if (state.isFreed(address, site.node))
                 freed = true;
-            else if (state.isBlackHole(address) || !state.objectId(address, site.node))
+            else if (state.isBlackHole(address))
+                unknown = true;
+            else if (const auto id = state.objectId(address, site.node))
+                nonFunction |= site.kind == "deref-indirect-call" && !state.isFunctionObject(*id);
+            else
                 unknown = true;
         }
         if (freed)
             result.reason = "ae-freed-if-reached";
+        else if (nonFunction)
+            result.reason = "ae-non-function-if-reached";
         else if (unknown)
             result.reason = "ae-deref-unknown";
         else

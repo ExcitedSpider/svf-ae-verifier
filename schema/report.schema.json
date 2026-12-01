@@ -257,7 +257,7 @@
       "then": {"required": ["callee"]},
       "properties": {
         "kind": {"enum": ["deref-load", "deref-store", "deref-call-read", "deref-call-write", "deref-indirect-call"]},
-        "reason": {"enum": ["ae-no-state", "ae-object-unknown", "ae-invalid-if-reached", "ae-freed-if-reached", "ae-deref-unknown", "ae-valid-target"]},
+        "reason": {"enum": ["ae-no-state", "ae-object-unknown", "ae-invalid-if-reached", "ae-freed-if-reached", "ae-non-function-if-reached", "ae-deref-unknown", "ae-valid-target"]},
         "evidence": {
           "propertyNames": {"enum": ["targets"]},
           "additionalProperties": {"$ref": "#/$defs/interval"}

@@ -1,6 +1,10 @@
 #pragma once
 
-#include "../Property.hpp"
+#include "Graphs/ICFG.h"
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 #include "Util/ExtAPI.h"
 
 namespace SVF {
@@ -41,21 +45,27 @@ inline std::optional<CallRule> memoryCall(const CallICFGNode& call)
     return CallRule{0, 1, 2, name == "__memcpy_chk" || name == "__memmove_chk", name == "strncpy"};
 }
 
-inline std::vector<Site> memorySites(const ICFG& icfg, bool deref)
+struct MemoryAccess {
+    const ICFGNode* node;
+    const SVFStmt* stmt;
+    std::string_view kind;
+    std::optional<CallRule> rule;
+    std::string callee;
+};
+
+inline std::vector<MemoryAccess> memoryAccesses(const ICFG& icfg)
 {
-    std::vector<Site> result;
+    std::vector<MemoryAccess> result;
     for (const auto& [id, node] : icfg)
     {
         if (const auto* call = SVFUtil::dyn_cast<CallICFGNode>(node))
         {
-            if (deref && call->isIndirectCall())
-                result.push_back({node, nullptr, "deref-indirect-call"});
             if (const auto rule = memoryCall(*call))
             {
                 const auto& callee = call->getCalledFunction()->getName();
-                result.push_back({node, nullptr, deref ? "deref-call-write" : "call-write", std::nullopt, callee});
+                result.push_back({node, nullptr, "call-write", rule, callee});
                 if (rule->source)
-                    result.push_back({node, nullptr, deref ? "deref-call-read" : "call-read", std::nullopt, callee});
+                    result.push_back({node, nullptr, "call-read", rule, callee});
             }
             continue;
         }
@@ -65,9 +75,9 @@ inline std::vector<Site> memorySites(const ICFG& icfg, bool deref)
         for (const auto* stmt : node->getSVFStmts())
         {
             if (SVFUtil::isa<LoadStmt>(stmt))
-                result.push_back({node, stmt, deref ? "deref-load" : "load"});
+                result.push_back({node, stmt, "load"});
             else if (SVFUtil::isa<StoreStmt>(stmt))
-                result.push_back({node, stmt, deref ? "deref-store" : "store"});
+                result.push_back({node, stmt, "store"});
         }
     }
     return result;

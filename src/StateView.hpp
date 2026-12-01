@@ -33,6 +33,11 @@ public:
         return std::nullopt;
     }
 
+    bool isFunctionObject(NodeID id) const
+    {
+        return SVFUtil::isa<FunObjVar>(pag.getSVFVar(id));
+    }
+
     const BaseObjVar* baseObject(NodeID id) const
     {
         return pag.isNullOrBlkObj(id) ? nullptr : pag.getBaseObject(id);

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../Property.hpp"
-#include "MemoryCalls.hpp"
+#include "../MemoryAccesses.hpp"
 #include <algorithm>
 #include <limits>
 #include <set>
@@ -14,7 +14,11 @@ public:
 
     std::vector<Site> sites(const ICFG& icfg) const override
     {
-        return memorySites(icfg, false);
+        std::vector<Site> result;
+        for (const auto& access : memoryAccesses(icfg))
+            result.push_back({access.node, access.stmt, std::string(access.kind),
+                              std::nullopt, access.callee});
+        return result;
     }
 
     Result check(const Site& site, const StateView& state, const TargetFacts& facts) const override
