@@ -61,7 +61,9 @@ Extra alarms follow the same split. An access never proved even though AE fixes 
 |---|---|---|
 | `reach` | calls to `__verifier_assert`, `__verifier_eq`, `__verifier_unreachable`, `reach_error` | the check's condition is `[1, 1]` at the call (for `eq`, both operands are the same finite singleton). Error sites always remain unproved. |
 | `overflow` | loads, stores, and individual read/write accesses at direct calls annotated by SVF as memory operations | every target has a known fixed non-heap size and its access range fits. The property recognizes direct base addresses and single GEPs from a direct base using AE index intervals and target layout. A call also needs a sound byte-length bound. |
-| `deref` | the overflow sites, each with its own `deref-` kind, plus calls through a function pointer | every abstract address of the pointer resolves to a live stack, global, heap or function object, so none is null, freed, the black hole or unresolved. |
+| `deref` | the overflow sites, each with its own `deref-` kind, plus calls through a function pointer | every abstract address of the pointer resolves to a stack, global, heap or function object, so none is null, freed, the black hole or unresolved. Indirect calls require function objects. |
+
+AE retains stack objects after return, so dangling stack pointers can receive `ae-valid-target`. An uninitialised pointer lowered to `undef` reports `ae-deref-unknown`.
 
 Every other situation is `unproved`, with a reason saying what AE saw (for example `ae-must-fail-if-reached` when the condition is `[0, 0]`). Verdicts are `proved` and `unproved` only. `Proved` is sound with respect to AE: every execution AE models satisfies the check. `Unproved` claims nothing; in particular it is not a violation. Reporting violations (`unsafe`) would need evidence beyond AE's state, such as a replayed witness, and is out of scope.
 
@@ -92,6 +94,7 @@ The canonical compilation is SVF's usual one: `clang -g -S -emit-llvm -Xclang -d
 |---|---|---|
 | `StateView` | AE startup and guarded queries of the final state and PAG, including fixed object bounds. The value queries use SVF's virtual def-site lookup in the sparse modes. | Change the final state or trace during a query, or hold target facts. |
 | `TargetFacts` | Plain target layout facts populated by the LLVM layout bridge. | Query AE or include LLVM. |
+| `MemoryAccesses` | Enumerate load, store and annotated call accesses with their call rules and callees. | Assign property-specific verdicts or report kinds. |
 | `Property` | An interface: which ICFG nodes are sites, and how one site is decided from a `StateView` and `TargetFacts`. | Know about other properties, files, options or JSON. |
 | `Reachability`, `BufferOverflow`, `Dereference` | One file each: site discovery and the verdict table for that property. | Contain evaluation oracles (`SAFE_BUFACCESS`, expected labels, and so on). |
 | `Result` | A site's location, kind, verdict, reason, and evidence. | Hold property-specific fields. |
@@ -158,7 +161,7 @@ public:
 }
 ```
 
-Adding a property means adding one `Property` subclass and registering its name in `main.cpp`. Nothing else changes.
+Adding a property requires a `Property` subclass, CLI registration, report schema and documentation updates, and CTest fixtures for all AE modes.
 
 ### Source locations
 
@@ -203,6 +206,7 @@ svf-ae-verifier/
 ├── src/
 │   ├── main.cpp                  # options, module/PAG setup, AE, properties and reporting
 │   ├── TargetFacts.hpp           # plain target and per-GEP layout facts
+│   ├── MemoryAccesses.hpp        # shared memory accesses and call rules
 │   ├── llvm/Layout.hpp           # reads target layout before AE
 │   ├── Verifier.hpp              # runs properties over the ICFG after AE
 │   ├── Property.hpp              # Property interface, Site

@@ -53,7 +53,7 @@ Phi and pointer-copy inputs are followed and their per-object offsets joined. An
 
 ## Deref
 
-The deref property checks that each pointer use targets a live object. Its sites are the overflow sites plus indirect calls, and each has its own kind, so a load or store selected by both properties yields one overflow site and one deref site.
+The deref property checks that each pointer use targets a stack, global, heap or function object that AE has not marked freed. Its sites are the overflow sites plus indirect calls, and each has its own kind, so a load or store selected by both properties yields one overflow site and one deref site.
 
 | Kind | Site | Pointer checked |
 |---|---|---|
@@ -73,10 +73,13 @@ The verifier reads the pointer's abstract addresses at the site and classifies e
 | The pointer has no address value, or its address set is empty | unproved | `ae-object-unknown` |
 | A possible target is the null address | unproved | `ae-invalid-if-reached` |
 | A possible target is freed | unproved | `ae-freed-if-reached` |
+| An indirect-call target resolves to a non-function object | unproved | `ae-non-function-if-reached` |
 | A possible target is the black hole or resolves to no object | unproved | `ae-deref-unknown` |
-| Every possible target is a stack, global, heap or function object | proved | `ae-valid-target` |
+| Every possible target is a stack, global, heap or function object (only function objects for an indirect call) | proved | `ae-valid-target` |
 
-Rows are checked in order, so a site reports the first matching reason.
+Rows are checked in order, so a site reports the first matching reason. When an address set is available, `targets` records its cardinality as the interval `[n, n]`.
+
+AE retains stack objects after their frames return, so this check misses dangling stack pointers. An uninitialised pointer lowered to LLVM `undef` by `mem2reg` yields a black-hole address and reports `ae-deref-unknown`.
 
 The table differs from SVF's `NullptrDerefDetector` in three ways:
 

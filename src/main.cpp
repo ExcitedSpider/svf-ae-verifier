@@ -1,6 +1,7 @@
 #include "Verifier.hpp"
 #include "llvm/Layout.hpp"
 #include "properties/BufferOverflow.hpp"
+#include "properties/Dereference.hpp"
 #include "properties/Reachability.hpp"
 #include "SVF-LLVM/PAGBuilder.h"
 #include "Util/CommandLine.h"
@@ -26,7 +27,7 @@ using llvm::json::Array;
 using llvm::json::Object;
 using JsonValue = llvm::json::Value;
 
-Option<std::string> propertyOption("property", "Comma-separated properties: reach,overflow", "");
+Option<std::string> propertyOption("property", "Comma-separated properties: reach[,overflow][,deref] (any order)", "");
 Option<std::string> outputOption("o", "Write the report to this path instead of stdout", "");
 
 class ConsoleToStderr {
@@ -156,7 +157,7 @@ std::vector<PropertyResults> analyze(llvm::Module& module, const Verifier& verif
 
 int main(int argc, char** argv)
 {
-    const char* synopsis = "-property=reach[,overflow] [SVF options] <input.ll> [-o report.json]";
+    const char* synopsis = "-property=reach[,overflow][,deref] [SVF options] <input.ll> [-o report.json]";
     Array command;
     for (int i = 0; i < argc; ++i)
         command.push_back(std::string(argv[i]));
@@ -197,8 +198,10 @@ int main(int argc, char** argv)
             verifier.add(std::make_unique<Reachability>());
         else if (name == "overflow")
             verifier.add(std::make_unique<BufferOverflow>());
+        else if (name == "deref")
+            verifier.add(std::make_unique<Dereference>());
         else
-            return fail("Expected -property=reach[,overflow]", 2);
+            return fail("Expected -property=reach[,overflow][,deref]", 2);
         if (comma == remaining.npos)
             break;
         remaining.remove_prefix(comma + 1);

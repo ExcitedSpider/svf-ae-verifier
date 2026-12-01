@@ -1,0 +1,36 @@
+{
+  "ae_mode": "sparse",
+  "command_line": [
+    "./svf-verifier",
+    "-property=overflow",
+    "-ae-sparsity=sparse",
+    "example.ll",
+    "-stat=false"
+  ],
+  "llvm_version": "22.1.8",
+  "properties": {
+    "overflow": "unproved"
+  },
+  "schema_version": 1,
+  "sites": [
+    {
+      "evidence": {},
+      "kind": "deref-load",
+      "location": {
+        "column": 5,
+        "file": "example.c",
+        "function": "main",
+        "line": 5
+      },
+      "property": "overflow",
+      "reason": "ae-object-unknown",
+      "verdict": "unproved"
+    }
+  ],
+  "status": "ok",
+  "svf_commit": "a8a0f5181748059c2df2281e5e4ada63ccda3832",
+  "svf_version": "3.4",
+  "time_unix_ms": 1795565984309,
+  "tool_commit": "unknown",
+  "tool_version": "0.1.0"
+}

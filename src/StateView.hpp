@@ -33,6 +33,11 @@ public:
         return std::nullopt;
     }
 
+    bool isFunctionObject(NodeID id) const
+    {
+        return SVFUtil::isa<FunObjVar>(pag.getSVFVar(id));
+    }
+
     const BaseObjVar* baseObject(NodeID id) const
     {
         return pag.isNullOrBlkObj(id) ? nullptr : pag.getBaseObject(id);
@@ -50,6 +55,13 @@ public:
             return IntervalValue(size);
         }
         return std::nullopt;
+    }
+
+    bool isNull(u32_t address) const { return AbstractState::isNullMem(address); }
+    bool isBlackHole(u32_t address) const { return AbstractState::isBlackHoleObjAddr(address); }
+    bool isFreed(u32_t address, const ICFGNode* node) const
+    {
+        return ae.getAbsState(node).isFreedMem(address);
     }
 
     std::optional<NodeID> objectId(u32_t address, const ICFGNode* node) const
