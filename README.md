@@ -31,7 +31,13 @@ sudo tar -xzf svf-ae-verifier-<label>-amd64.tar.gz -C /opt
 export PATH=/opt/svf/bin:$PATH
 ```
 
-`svf/manifest.json` gives the runtime: `libraries` maps every shared library `svf-verifier` loads to the Debian package that provides it, and `packages` gives the exact version of those packages and of `clang-22` and `llvm-22` from [apt.llvm.org](https://apt.llvm.org). Compile inputs with that clang and `-I/opt/svf/include`. The release fails if the binary loads LLVM, Clang or SVF dynamically, and it tests each archive on a clean Debian trixie with only the manifest's packages installed. Other distributions work if they provide compatible libraries and the same Clang version.
+`svf/manifest.json` describes the runtime:
+
+- `libraries` maps every shared library `svf-verifier` loads to the Debian package that provides it.
+- `compile_packages` names what compiles the verifier's inputs: `clang-22` and `llvm-22` from [apt.llvm.org](https://apt.llvm.org) and, on amd64, `libc6-dev-i386` for ILP32 inputs (`clang -m32`). The arm64 archive compiles LP64 inputs only.
+- `packages` gives the versions the release was tested with: the release image's versions of all of these. They are not requirements. apt.llvm.org and Debian keep only their latest builds, so these exact versions soon can't be installed; use the current ones of the same LLVM major version.
+
+Compile inputs with that clang and `-I/opt/svf/include`. The release fails if the binary loads LLVM, Clang or SVF dynamically, and it tests each archive on a clean Debian trixie with the tested versions of the manifest's packages installed, compiling and verifying an LP64 input and, on amd64, a `-m32` one. Other distributions work if they provide compatible libraries and Clang of the same LLVM version.
 
 ## Manual build against installed SVF
 

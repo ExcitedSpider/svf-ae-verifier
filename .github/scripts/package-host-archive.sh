@@ -16,10 +16,11 @@
 # manifest.json records the runtime the archive needs. `libraries` maps each
 # shared library svf-verifier names (its ELF NEEDED entries) to the image
 # package that provides it; packaging fails if one has no single owner or if
-# LLVM, Clang or SVF is linked dynamically. `packages` gives the exact version
-# of those packages and of clang and llvm, which must compile the verifier's
-# inputs. Files are copied out of the image without running it, so any
-# platform can be packaged, and the archive is reproducible from the same image.
+# LLVM, Clang or SVF is linked dynamically. `compile_packages` names what compiles
+# the verifier's inputs: clang and llvm, and on amd64 libc6-dev-i386 for -m32.
+# `packages` gives the image's version of all of these: the versions tested.
+# Files are copied out of the image without running it, so any platform can be
+# packaged, and the archive is reproducible from the same image.
 set -euo pipefail
 
 image="$1"
@@ -112,11 +113,17 @@ installed() {
     fi
     printf '%s\n' "$result"
 }
-# The libraries' packages, and the compiler that must produce the verifier's inputs.
+# What compiles the verifier's inputs: the image's clang and llvm and, on amd64, the
+# i386 libc headers that clang -m32 (ILP32 inputs) needs.
+compile="clang-$llvm_major llvm-$llvm_major"
+if [ "$arch" = amd64 ]; then
+    compile="$compile libc6-dev-i386"
+fi
+# The libraries' packages and the compile packages, at the image's versions.
 versions=""
 while read -r package; do
     versions="$versions$(installed "$package")"$'\n'
-done < <({ printf '%s' "$libraries" | cut -d' ' -f2; echo "clang-$llvm_major"; echo "llvm-$llvm_major"; } | sort -u)
+done < <({ printf '%s' "$libraries" | cut -d' ' -f2; printf '%s\n' $compile; } | sort -u)
 # shellcheck disable=SC1091
 . "$stage/os-release"
 
@@ -129,10 +136,12 @@ jq -n \
     --arg distribution "$ID $VERSION_CODENAME" \
     --arg libraries "$libraries" \
     --arg versions "$versions" \
+    --arg compile "$compile" \
     'def pairs: split("\n") | map(select(length > 0) | split(" ") | {(.[0]): .[1]}) | add;
      {schema: 1, label: $label, platform: $platform, install_prefix: "/opt/svf",
       verifier_commit: $verifier_commit, svf_commit: $svf_commit, llvm_version: $llvm_version,
-      runtime: {distribution: $distribution, libraries: ($libraries | pairs), packages: ($versions | pairs)}}' \
+      runtime: {distribution: $distribution, libraries: ($libraries | pairs), packages: ($versions | pairs),
+                compile_packages: ($compile | split(" "))}}' \
     > "$root/manifest.json"
 
 mkdir -p "$output"
