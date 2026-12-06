@@ -3,6 +3,9 @@ name: release-dry-run
 # Runs the release build and smoke test for every platform, without pushing an
 # image or creating a release, whenever a pull request changes what a release
 # builds or runs. It uses the same scripts as the release workflow.
+#
+# Dispatched with archives_release=<tag>, it instead runs the clean-system test on
+# that release's published host archives, for example after adding them by hand.
 
 on:
   pull_request:
@@ -14,6 +17,11 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/release-dry-run.yml
   workflow_dispatch:
+    inputs:
+      archives_release:
+        description: Test this release's published host archives instead of a dry run (a release tag)
+        required: false
+        default: ""
 
 concurrency:
   group: release-dry-run-${{ github.event.pull_request.number || github.ref }}
@@ -26,7 +34,9 @@ jobs:
   dry-run:
     name: release-dry-run
     # Self-hosted runners on a public repository: never run code from forks.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && !inputs.archives_release
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 720
     env:
@@ -55,6 +65,15 @@ jobs:
           bash .github/scripts/build-release-images.sh "$LOCAL" "$SVF_SHA" "$VERSION" "$commit" $PLATFORMS \
             | tail -3 | tee -a "$GITHUB_ENV"
 
+      - name: package and test host archives
+        shell: bash
+        run: |
+          for platform in $PLATFORMS; do
+            image="$LOCAL:${platform#linux/}"
+            archive="$(bash .github/scripts/package-host-archive.sh "$image" "$platform" "$LABEL" dist | tail -1)"
+            bash .github/scripts/smoke-test-host-archive.sh "$platform" "$archive"
+          done
+
       - name: summary
         shell: bash
         run: |
@@ -66,6 +85,9 @@ jobs:
             echo "| Label | \`$LABEL\` |"
             echo "| SVF | \`$BUILT_SVF_COMMIT\` |"
             echo "| LLVM | $BUILT_LLVM_VERSION |"
+            echo
+            echo "Host archives:"
+            ls dist | sed 's/.*/- `&`/'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: remove images
@@ -75,3 +97,32 @@ jobs:
           for platform in $PLATFORMS; do
             podman rmi -f "$LOCAL:${platform#linux/}" || true
           done
+
+  release-archives:
+    name: release-archives
+    if: inputs.archives_release
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.archives_release }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: test the release's host archives on a clean system
+        shell: bash
+        run: |
+          rm -rf dist
+          mkdir dist
+          tested=""
+          for platform in linux/amd64 linux/arm64; do
+            archive="dist/svf-ae-verifier-${TAG#v}-${platform#linux/}.tar.gz"
+            curl --fail --location --silent --show-error --retry 3 -o "$archive" \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/${archive#dist/}"
+            bash .github/scripts/smoke-test-host-archive.sh "$platform" "$archive"
+            tested="$tested- \`$(basename "$archive")\` ($platform): passed"$'\n'
+          done
+          {
+            echo "Host archives of \`$TAG\` passed the clean-system test."
+            echo
+            printf '%s' "$tested"
+          } >> "$GITHUB_STEP_SUMMARY"
