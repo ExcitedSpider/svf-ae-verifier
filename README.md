@@ -32,7 +32,7 @@ sudo tar -xzf svf-ae-verifier-<label>-amd64.tar.gz -C /opt
 export PATH=/opt/svf/bin:$PATH
 ```
 
-The host needs the packages listed in `svf/manifest.json`: the image's Debian trixie versions of `libz3-4` and `libstdc++6`, and `clang-22` and `llvm-22` from [apt.llvm.org](https://apt.llvm.org) at the LLVM version the release was built with. Compile inputs with that clang and `-I/opt/svf/include`. The release workflow tests each archive in its own image with the image's verifier files removed; other distributions work if their libraries are compatible.
+`svf/manifest.json` gives the runtime: `libraries` maps every shared library `svf-verifier` loads to the Debian package that provides it, and `packages` gives the exact version of those packages and of `clang-22` and `llvm-22` from [apt.llvm.org](https://apt.llvm.org). Compile inputs with that clang and `-I/opt/svf/include`. The release fails if the binary loads LLVM, Clang or SVF dynamically, and it tests each archive on a clean Debian trixie with only the manifest's packages installed. Other distributions work if they provide compatible libraries and the same Clang version.
 
 ## Manual build against installed SVF
 

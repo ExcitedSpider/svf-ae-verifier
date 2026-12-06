@@ -13,11 +13,13 @@
 #   svf/SVF_COMMIT, LLVM_VERSION, VERIFIER_COMMIT
 #   svf/manifest.json             svf/share/licenses/
 #
-# svf-verifier links LLVM statically. It needs the image's distribution packages
-# (libz3, libstdc++), and clang and opt of the same LLVM build to compile its
-# inputs; manifest.json names their exact versions. Files are copied out of the
-# image without running it, and the archive is byte-for-byte reproducible from
-# the same image.
+# manifest.json records the runtime the archive needs. `libraries` maps each
+# shared library svf-verifier names (its ELF NEEDED entries) to the image
+# package that provides it; packaging fails if one has no single owner or if
+# LLVM, Clang or SVF is linked dynamically. `packages` gives the exact version
+# of those packages and of clang and llvm, which must compile the verifier's
+# inputs. Files are copied out of the image without running it, so any
+# platform can be packaged, and the archive is reproducible from the same image.
 set -euo pipefail
 
 image="$1"
@@ -57,36 +59,74 @@ done
 
 llvm_version="$(cat "$root/LLVM_VERSION")"
 llvm_major="${llvm_version%%.*}"
-# Print "<package> <version>" for each installed package that is named.
-installed() {
-    awk -v wanted=" $* " '
-        /^Package: / { package = $2 }
-        /^Status: / { ok = ($0 == "Status: install ok installed") }
-        /^Version: / { if (ok && index(wanted, " " package " ")) print package, $2 }
-    ' "$stage/dpkg-status"
-}
-packages=("clang-$llvm_major" "llvm-$llvm_major" libz3-4 libstdc++6)
-versions="$(installed "${packages[@]}")"
-for package in "${packages[@]}"; do
-    if ! printf '%s\n' "$versions" | grep -q "^$package "; then
-        echo "image $image does not have $package installed" >&2
+
+# The binary's shared libraries, from its dynamic section (no need to run it).
+mapfile -t needed < <(readelf -d "$root/bin/svf-verifier" | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p' | sort)
+if [ "${#needed[@]}" -eq 0 ]; then
+    echo "could not read the shared libraries of svf-verifier" >&2
+    exit 1
+fi
+for library in "${needed[@]}"; do
+    case "$library" in
+        libLLVM*|libclang*|libSvf*|libSVF*)
+            echo "svf-verifier links $library dynamically; the archive must not depend on it" >&2
+            exit 1
+            ;;
+    esac
+done
+# Map each library to the image package that installed it.
+podman cp "$container:/var/lib/dpkg/info" "$stage/dpkg-info"
+case "$arch" in
+    amd64) triplet=x86_64-linux-gnu ;;
+    arm64) triplet=aarch64-linux-gnu ;;
+    *) echo "unsupported platform $platform" >&2; exit 1 ;;
+esac
+libraries=""
+for library in "${needed[@]}"; do
+    owners="$( { grep -l -F -x -e "/usr/lib/$triplet/$library" -e "/lib/$triplet/$library" \
+        "$stage"/dpkg-info/*.list || true; } | sed 's|.*/||; s|\.list$||; s|:.*||' | sort -u)"
+    if [ "$(printf '%s\n' "$owners" | grep -c .)" -ne 1 ]; then
+        echo "no single image package provides $library: ${owners:-none}" >&2
         exit 1
     fi
+    libraries="$libraries$library $owners"$'\n'
 done
+
+# Print "<package> <version>" for an installed package; fail if it is not installed.
+installed() {
+    local result
+    result="$(awk -v wanted="$1" '
+        /^Package: / { package = $2 }
+        /^Status: / { ok = ($0 == "Status: install ok installed") }
+        /^Version: / { if (ok && package == wanted) print package, $2 }
+    ' "$stage/dpkg-status")"
+    if [ -z "$result" ]; then
+        echo "image $image does not have $1 installed" >&2
+        exit 1
+    fi
+    printf '%s\n' "$result"
+}
+# The libraries' packages, and the compiler that must produce the verifier's inputs.
+versions=""
+while read -r package; do
+    versions="$versions$(installed "$package")"$'\n'
+done < <({ printf '%s' "$libraries" | cut -d' ' -f2; echo "clang-$llvm_major"; echo "llvm-$llvm_major"; } | sort -u)
 # shellcheck disable=SC1091
 . "$stage/os-release"
 
-printf '%s\n' "$versions" | jq -R -s \
+jq -n \
     --arg label "$label" \
     --arg platform "$platform" \
     --arg verifier_commit "$(cat "$root/VERIFIER_COMMIT")" \
     --arg svf_commit "$(cat "$root/SVF_COMMIT")" \
     --arg llvm_version "$llvm_version" \
     --arg distribution "$ID $VERSION_CODENAME" \
-    '{schema: 1, label: $label, platform: $platform, install_prefix: "/opt/svf",
+    --arg libraries "$libraries" \
+    --arg versions "$versions" \
+    'def pairs: split("\n") | map(select(length > 0) | split(" ") | {(.[0]): .[1]}) | add;
+     {schema: 1, label: $label, platform: $platform, install_prefix: "/opt/svf",
       verifier_commit: $verifier_commit, svf_commit: $svf_commit, llvm_version: $llvm_version,
-      runtime: {distribution: $distribution,
-                packages: (split("\n") | map(select(length > 0) | split(" ") | {(.[0]): .[1]}) | add)}}' \
+      runtime: {distribution: $distribution, libraries: ($libraries | pairs), packages: ($versions | pairs)}}' \
     > "$root/manifest.json"
 
 mkdir -p "$output"

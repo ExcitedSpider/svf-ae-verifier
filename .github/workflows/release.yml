@@ -74,7 +74,7 @@ jobs:
           for platform in ${{ inputs.platforms }}; do
             image="$LOCAL:${platform#linux/}"
             archive="$(bash .github/scripts/package-host-archive.sh "$image" "$platform" "$LABEL" dist | tail -1)"
-            bash .github/scripts/smoke-test-host-archive.sh "$image" "$platform" "$archive"
+            bash .github/scripts/smoke-test-host-archive.sh "$platform" "$archive"
           done
 
       - name: push image
