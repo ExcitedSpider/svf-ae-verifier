@@ -4,7 +4,7 @@
 #
 # Usage: package-host-archive.sh <image> <platform> <label> <output directory>
 #
-# Writes svf-ae-verifier-<label>-<arch>.tar.gz and its .sha256 file. The archive
+# Writes svf-ae-verifier-<label>-<arch>.tar.gz. The archive
 # holds one directory, svf/, laid out like the image's /opt/svf, so
 # `tar -xzf <archive> -C /opt` installs it where svf-verifier looks for extapi.bc:
 #
@@ -139,5 +139,4 @@ mkdir -p "$output"
 chmod -R u+rwX,go+rX,go-w "$root"
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu \
     -C "$stage" -cf - svf | gzip -9n > "$output/$name"
-(cd "$output" && sha256sum "$name" > "$name.sha256")
 echo "$output/$name"

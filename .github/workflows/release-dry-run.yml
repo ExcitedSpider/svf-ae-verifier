@@ -76,9 +76,8 @@ jobs:
             echo "| SVF | \`$BUILT_SVF_COMMIT\` |"
             echo "| LLVM | $BUILT_LLVM_VERSION |"
             echo
-            echo "| Host archive | SHA-256 |"
-            echo "|---|---|"
-            cat dist/*.sha256 | awk '{ print "| `" $2 "` | `" $1 "` |" }'
+            echo "Host archives:"
+            ls dist | sed 's/.*/- `&`/'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: remove images

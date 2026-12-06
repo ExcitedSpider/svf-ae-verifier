@@ -24,10 +24,9 @@ Run the build from a clean checkout to record its commit. Omit `VERIFIER_GIT_COM
 
 ## Run a release without a container
 
-Each release also publishes `svf-ae-verifier-<label>-<arch>.tar.gz` for `amd64` and `arm64`, with a `.sha256` file. It holds the release image's verifier in one directory, `svf/`, laid out like the image's `/opt/svf`: `bin/svf-verifier`, `lib/extapi.bc`, `include/verifier.h`, the `SVF_COMMIT`, `LLVM_VERSION` and `VERIFIER_COMMIT` files, the report schema and the licenses. `svf-verifier` links LLVM statically and looks for `/opt/svf/lib/extapi.bc`, so install the archive there:
+Each release also publishes `svf-ae-verifier-<label>-<arch>.tar.gz` for `amd64` and `arm64`. It holds the release image's verifier in one directory, `svf/`, laid out like the image's `/opt/svf`: `bin/svf-verifier`, `lib/extapi.bc`, `include/verifier.h`, the `SVF_COMMIT`, `LLVM_VERSION` and `VERIFIER_COMMIT` files, the report schema and the licenses. `svf-verifier` links LLVM statically and looks for `/opt/svf/lib/extapi.bc`, so install the archive there:
 
 ```sh
-sha256sum -c svf-ae-verifier-<label>-amd64.tar.gz.sha256
 sudo tar -xzf svf-ae-verifier-<label>-amd64.tar.gz -C /opt
 export PATH=/opt/svf/bin:$PATH
 ```

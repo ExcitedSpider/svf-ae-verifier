@@ -11,7 +11,6 @@ platform="$1"
 archive="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 base="${3:-docker.io/library/debian:trixie-slim}"
 
-(cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")
 manifest="$(tar -xzOf "$archive" svf/manifest.json)"
 llvm_major="$(jq -r '.llvm_version | split(".")[0]' <<< "$manifest")"
 packages="$(jq -r '.runtime.packages | to_entries | map("\(.key)=\(.value)") | join(" ")' <<< "$manifest")"
