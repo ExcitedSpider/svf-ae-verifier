@@ -40,15 +40,22 @@ cleanup() {
 trap cleanup EXIT
 
 container="$(podman create --platform "$platform" "$image")"
+# Stream the container's filesystem and keep only what the archive needs.
+image_root="$stage/image"
+mkdir -p "$image_root"
+podman export "$container" | tar -xf - -C "$image_root" \
+    opt/svf usr/local/bin/svf-verifier usr/local/include/verifier.h usr/local/share \
+    var/lib/dpkg/status var/lib/dpkg/info usr/lib/os-release
 root="$stage/svf"
-mkdir -p "$root/bin" "$root/include" "$root/share/licenses"
-podman cp "$container:/opt/svf/." "$root/"
-podman cp "$container:/usr/local/bin/svf-verifier" "$root/bin/svf-verifier"
-podman cp "$container:/usr/local/include/verifier.h" "$root/include/verifier.h"
-podman cp "$container:/usr/local/share/svf-ae-verifier/report.schema.json" "$root/share/report.schema.json"
-podman cp "$container:/usr/local/share/licenses/." "$root/share/licenses/"
-podman cp "$container:/var/lib/dpkg/status" "$stage/dpkg-status"
-podman cp "$container:/etc/os-release" "$stage/os-release"
+mkdir -p "$root/bin" "$root/include" "$root/share"
+cp -a "$image_root/opt/svf/." "$root/"
+cp -a "$image_root/usr/local/bin/svf-verifier" "$root/bin/svf-verifier"
+cp -a "$image_root/usr/local/include/verifier.h" "$root/include/verifier.h"
+cp -a "$image_root/usr/local/share/svf-ae-verifier/report.schema.json" "$root/share/report.schema.json"
+cp -a "$image_root/usr/local/share/licenses" "$root/share/licenses"
+cp "$image_root/var/lib/dpkg/status" "$stage/dpkg-status"
+cp -a "$image_root/var/lib/dpkg/info" "$stage/dpkg-info"
+cp "$image_root/usr/lib/os-release" "$stage/os-release"
 
 for file in bin/svf-verifier lib/extapi.bc include/verifier.h SVF_COMMIT LLVM_VERSION VERIFIER_COMMIT; do
     if [ ! -s "$root/$file" ]; then
@@ -75,7 +82,6 @@ for library in "${needed[@]}"; do
     esac
 done
 # Map each library to the image package that installed it.
-podman cp "$container:/var/lib/dpkg/info" "$stage/dpkg-info"
 case "$arch" in
     amd64) triplet=x86_64-linux-gnu ;;
     arm64) triplet=aarch64-linux-gnu ;;
