@@ -22,6 +22,18 @@ The same commands work with `podman` in place of `docker`. On SELinux hosts use 
 
 Run the build from a clean checkout to record its commit. Omit `VERIFIER_GIT_COMMIT` if the verifier revision is unknown. Pass `--build-arg SVF_REF=<commit>` to select a specific SVF revision or `--build-arg LLVM_MAJOR=<major>` to select a different LLVM toolchain. The report records `svf_commit` and `llvm_version`.
 
+## Run a release without a container
+
+Each release also publishes `svf-ae-verifier-<label>-<arch>.tar.gz` for `amd64` and `arm64`, with a `.sha256` file. It holds the release image's verifier in one directory, `svf/`, laid out like the image's `/opt/svf`: `bin/svf-verifier`, `lib/extapi.bc`, `include/verifier.h`, the `SVF_COMMIT`, `LLVM_VERSION` and `VERIFIER_COMMIT` files, the report schema and the licenses. `svf-verifier` links LLVM statically and looks for `/opt/svf/lib/extapi.bc`, so install the archive there:
+
+```sh
+sha256sum -c svf-ae-verifier-<label>-amd64.tar.gz.sha256
+sudo tar -xzf svf-ae-verifier-<label>-amd64.tar.gz -C /opt
+export PATH=/opt/svf/bin:$PATH
+```
+
+The host needs the packages listed in `svf/manifest.json`: the image's Debian trixie versions of `libz3-4` and `libstdc++6`, and `clang-22` and `llvm-22` from [apt.llvm.org](https://apt.llvm.org) at the LLVM version the release was built with. Compile inputs with that clang and `-I/opt/svf/include`. The release workflow tests each archive in its own image with the image's verifier files removed; other distributions work if their libraries are compatible.
+
 ## Manual build against installed SVF
 
 Tested with SVF `master`. Use LLVM 22, CMake, Ninja, Z3 development files and the same Clang C++ compiler for SVF and the verifier. Matching compilers keeps SVF's option registry shared across both. Run these commands from the verifier checkout in a development environment with LLVM 22 on `PATH`.

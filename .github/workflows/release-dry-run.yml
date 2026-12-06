@@ -55,6 +55,15 @@ jobs:
           bash .github/scripts/build-release-images.sh "$LOCAL" "$SVF_SHA" "$VERSION" "$commit" $PLATFORMS \
             | tail -3 | tee -a "$GITHUB_ENV"
 
+      - name: package and test host archives
+        shell: bash
+        run: |
+          for platform in $PLATFORMS; do
+            image="$LOCAL:${platform#linux/}"
+            archive="$(bash .github/scripts/package-host-archive.sh "$image" "$platform" "$LABEL" dist | tail -1)"
+            bash .github/scripts/smoke-test-host-archive.sh "$image" "$platform" "$archive"
+          done
+
       - name: summary
         shell: bash
         run: |
@@ -66,6 +75,10 @@ jobs:
             echo "| Label | \`$LABEL\` |"
             echo "| SVF | \`$BUILT_SVF_COMMIT\` |"
             echo "| LLVM | $BUILT_LLVM_VERSION |"
+            echo
+            echo "| Host archive | SHA-256 |"
+            echo "|---|---|"
+            cat dist/*.sha256 | awk '{ print "| `" $2 "` | `" $1 "` |" }'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: remove images

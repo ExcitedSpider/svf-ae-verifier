@@ -68,6 +68,15 @@ jobs:
           bash .github/scripts/build-release-images.sh "$LOCAL" "$SVF_SHA" "$VERSION" "$GITHUB_SHA" \
             ${{ inputs.platforms }} | tail -3 >> "$GITHUB_ENV"
 
+      - name: package and test host archives
+        shell: bash
+        run: |
+          for platform in ${{ inputs.platforms }}; do
+            image="$LOCAL:${platform#linux/}"
+            archive="$(bash .github/scripts/package-host-archive.sh "$image" "$platform" "$LABEL" dist | tail -1)"
+            bash .github/scripts/smoke-test-host-archive.sh "$image" "$platform" "$archive"
+          done
+
       - name: push image
         if: inputs.publish
         shell: bash
@@ -98,6 +107,10 @@ jobs:
           \`\`\`sh
           docker pull $IMAGE:$LABEL
           \`\`\`
+
+          Host archives (\`svf-ae-verifier-$LABEL-<arch>.tar.gz\`) hold the same verifier for running
+          without a container engine. Install one with \`tar -xzf <archive> -C /opt\`; its
+          \`svf/manifest.json\` names the LLVM and library packages it needs.
           EOF
           cat release-notes.md
 
@@ -109,7 +122,9 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: v${{ env.LABEL }}
           body_path: release-notes.md
-          files: schema/report.schema.json
+          files: |
+            schema/report.schema.json
+            dist/*
 
       - name: remove images
         if: always()
