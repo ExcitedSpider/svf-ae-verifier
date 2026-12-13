@@ -23,12 +23,18 @@ inline std::optional<CallRule> memoryCall(const CallICFGNode& call)
     const auto* callee = call.getCalledFunction();
     if (!callee)
         return std::nullopt;
+    const auto& name = callee->getName();
+    // Bounded formatted output can stop before the supplied limit.
+    if (name == "snprintf" || name == "vsnprintf")
+        return CallRule{0, std::nullopt, 1, true};
+    if (name == "swprintf" || name == "vswprintf")
+        return CallRule{0, std::nullopt, 1, true, false, true};
+
     auto* ext = ExtAPI::getExtAPI();
     // The predicate reads the annotation map without inserting missing entries.
     const auto annotated = [ext, callee](const char* family) {
         return ext->hasExtFuncAnnotation(callee, family);
     };
-    const auto& name = callee->getName();
     if (annotated("STRCPY") || annotated("STRCAT"))
         return CallRule{0, 1, std::nullopt};
     if (annotated("MEMSET"))
