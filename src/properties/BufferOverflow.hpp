@@ -34,7 +34,7 @@ public:
         {
             const auto rule = *memoryCall(*call);
             const bool read = site.kind == "call-read";
-            const auto position = read ? *rule.source : rule.destination;
+            const auto position = read ? *rule.source : *rule.destination;
             if (position < call->arg_size())
                 pointer = call->getArgument(position);
             if (rule.count && *rule.count < call->arg_size())

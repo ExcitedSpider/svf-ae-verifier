@@ -30,7 +30,9 @@ The assume macro expresses a precondition in the input program. AE can still los
 
 ## Overflow
 
-The sites are loads and stores represented by SVF statements and individual accesses at direct calls classified by SVF's `MEMCPY`, `MEMSET`, `STRCPY`, or `STRCAT` annotations. Recognized copies and concatenations have a destination write and a source read, and fills have a destination write. Annotated LLVM intrinsics follow the same rules. The verifier excludes synthetic call and return statements as individual load/store sites.
+The sites are loads and stores represented by SVF statements and individual accesses at direct calls classified by SVF's `MEMCPY`, `MEMSET`, `STRCPY`, `STRCAT`, or `STRLEN` annotations. Recognized copies and concatenations have a destination write and a source read, and fills have a destination write. Annotated LLVM intrinsics follow the same rules. The verifier excludes synthetic call and return statements as individual load/store sites.
+
+`STRLEN` calls (`strlen` and `wcslen`) have one `call-read` on argument 0 and no write. The read includes the terminating null character. Its byte length stays unknown, so a reached call normally reports `unproved` with `ae-length-unknown`.
 
 The verifier checks `[offset, offset + length)` against `[0, size)` for every abstract target. A load or store uses the SVF byte size of its value type. A counted byte call uses the AE argument interval, with a maximum alone where the access can stop early. A proof uses the largest possible length and smallest possible object size. A definite violation requires a positive minimum length and a byte outside the largest possible object for every modeled offset.
 
