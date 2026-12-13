@@ -19,7 +19,7 @@ The machine-readable definition is [`schema/report.schema.json`](../schema/repor
 
 Each site has `property`, `kind`, `location`, `verdict`, `reason` and `evidence`. Location contains `file`, `line`, `column` and `function`. Unknown numbers use zero and unknown strings are empty. Reach intrinsics can supply a source line independent of debug columns.
 
-The overflow kinds `load` and `store` identify ordinary memory instructions. `call-read` and `call-write` identify separate accesses at an annotated call and include the SVF callee name in `callee`.
+The overflow kinds `load` and `store` identify ordinary memory instructions. `call-read` and `call-write` identify separate accesses at a recognized memory call and include the SVF callee name in `callee`.
 
 The deref kinds `deref-load`, `deref-store`, `deref-call-read`, `deref-call-write` and `deref-indirect-call` mirror those sites, and the call kinds include `callee`. Deref reasons are `ae-no-state`, `ae-object-unknown`, `ae-invalid-if-reached`, `ae-freed-if-reached`, `ae-non-function-if-reached`, `ae-deref-unknown` and `ae-valid-target`.
 
