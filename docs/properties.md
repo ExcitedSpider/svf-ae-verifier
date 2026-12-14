@@ -36,7 +36,11 @@ The sites are loads and stores represented by SVF statements and individual acce
 
 The verifier checks `[offset, offset + length)` against `[0, size)` for every abstract target. A load or store uses the SVF byte size of its value type. A counted byte call uses the AE argument interval, with a maximum alone where the access can stop early. A proof uses the largest possible length and smallest possible object size. A definite violation requires a positive minimum length and a byte outside the largest possible object for every modeled offset.
 
-The verifier recognizes `wcsncpy(dest, src, n)` by name regardless of SVF annotations. It writes exactly `n` wide characters because it pads with null characters, and reads at most `n` wide characters. For both `wcsncpy` and `wmemset`, the verifier multiplies AE's count interval by the module's `wchar_size` flag to obtain bytes. If that flag is missing or multiplication overflows, the length stays unknown.
+The verifier recognizes `wcsncpy(dest, src, n)` by name regardless of SVF annotations. It writes exactly `n` wide characters because it pads with null characters, and reads at most `n` wide characters.
+
+The verifier also recognizes direct calls to four bounded formatted output functions by name. Each contributes only a destination write. The verifier does not model reads of the format string or its arguments. Output can stop early, so the byte length ranges from zero to `n` for `snprintf` and `vsnprintf`, or zero to `n * wchar_size` for `swprintf` and `vswprintf`, where `n` is the second argument.
+
+For `wcsncpy`, `wmemset`, `swprintf`, and `vswprintf`, the verifier multiplies AE's count interval by the module's `wchar_size` flag to obtain bytes. If that flag is missing or multiplication overflows, the length stays unknown.
 
 The pinned AE string-length query can create field objects. Lengths requiring that query and indirect length arguments stay unknown.
 
