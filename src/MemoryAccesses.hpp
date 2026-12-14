@@ -29,6 +29,9 @@ inline std::optional<CallRule> memoryCall(const CallICFGNode& call)
         return ext->hasExtFuncAnnotation(callee, family);
     };
     const auto& name = callee->getName();
+    // Padding makes the write exact even if SVF classifies this as STRCPY.
+    if (name == "wcsncpy")
+        return CallRule{0, 1, 2, false, true, true};
     if (annotated("STRLEN"))
         return CallRule{std::nullopt, 0, std::nullopt};
     if (annotated("STRCPY") || annotated("STRCAT"))

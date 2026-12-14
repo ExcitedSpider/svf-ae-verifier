@@ -30,13 +30,15 @@ The assume macro expresses a precondition in the input program. AE can still los
 
 ## Overflow
 
-The sites are loads and stores represented by SVF statements and individual accesses at direct calls classified by SVF's `MEMCPY`, `MEMSET`, `STRCPY`, `STRCAT`, or `STRLEN` annotations. Recognized copies and concatenations have a destination write and a source read, and fills have a destination write. Annotated LLVM intrinsics follow the same rules. The verifier excludes synthetic call and return statements as individual load/store sites.
+The sites are loads and stores represented by SVF statements and individual accesses at direct calls classified by SVF's `MEMCPY`, `MEMSET`, `STRCPY`, `STRCAT`, or `STRLEN` annotations or by the name `wcsncpy`. Recognized copies and concatenations have a destination write and a source read, and fills have a destination write. Annotated LLVM intrinsics follow the same rules. The verifier excludes synthetic call and return statements as individual load/store sites.
 
 `STRLEN` calls (`strlen` and `wcslen`) have one `call-read` on argument 0 and no write. The read includes the terminating null character. Its byte length stays unknown, so a reached call normally reports `unproved` with `ae-length-unknown`.
 
 The verifier checks `[offset, offset + length)` against `[0, size)` for every abstract target. A load or store uses the SVF byte size of its value type. A counted byte call uses the AE argument interval, with a maximum alone where the access can stop early. A proof uses the largest possible length and smallest possible object size. A definite violation requires a positive minimum length and a byte outside the largest possible object for every modeled offset.
 
-The pinned AE string-length query can create field objects. The verifier leaves string copy and concatenation lengths unknown, including the wide variants classified by SVF. For `wmemset`, it multiplies AE's count interval by the module's `wchar_size` flag. If that flag is missing or multiplication overflows, the length stays unknown. Indirect length arguments stay unknown. A routine without a relevant SVF annotation, such as `wcsncpy` at the pinned revision, has no call site.
+The verifier recognizes `wcsncpy(dest, src, n)` by name regardless of SVF annotations. It writes exactly `n` wide characters because it pads with null characters, and reads at most `n` wide characters. For both `wcsncpy` and `wmemset`, the verifier multiplies AE's count interval by the module's `wchar_size` flag to obtain bytes. If that flag is missing or multiplication overflows, the length stays unknown.
+
+The pinned AE string-length query can create field objects. Lengths requiring that query and indirect length arguments stay unknown.
 
 Offsets are available for direct base addresses and single GEPs whose source is the direct address of one object. Sequential steps use the index interval at the GEP and the element's allocation stride. Struct steps use the field's byte offset from the target layout, including padding. Arithmetic keeps negative offsets and infinities and leaves potentially wrapping finite offsets unknown. For example, the dense, semi-sparse, and sparse fixtures leave a guarded external index unproved when AE supplies no useful bounds for the GEP index.
 
