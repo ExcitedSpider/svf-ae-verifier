@@ -49,4 +49,5 @@ int main(void)
 // EXPECT: line 15 call-read unproved ae-length-unknown
 // EXPECT: line 16 call-write unproved ae-length-unknown
 // EXPECT: line 16 call-read unproved ae-length-unknown
-// SVF's pinned ExtAPI has no wcsncpy annotation, so line 17 has no site.
+// EXPECT: line 17 call-write proved ae-in-bounds
+// EXPECT: line 17 call-read proved ae-in-bounds
