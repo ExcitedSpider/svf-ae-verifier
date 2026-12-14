@@ -76,7 +76,7 @@ private:
             if (call->isIndirectCall())
                 return SVFUtil::dyn_cast<ValVar>(call->getIndFunPtr());
             const auto rule = *memoryCall(*call);
-            const auto arg = site.kind == "deref-call-read" ? *rule.source : rule.destination;
+            const auto arg = site.kind == "deref-call-read" ? *rule.source : *rule.destination;
             return arg < call->arg_size() ? call->getArgument(arg) : nullptr;
         }
         if (const auto* load = SVFUtil::dyn_cast<LoadStmt>(site.stmt))

@@ -10,7 +10,7 @@
 namespace SVF {
 
 struct CallRule {
-    unsigned destination;
+    std::optional<unsigned> destination;
     std::optional<unsigned> source;
     std::optional<unsigned> count;
     bool maximumOnly = false;
@@ -32,6 +32,8 @@ inline std::optional<CallRule> memoryCall(const CallICFGNode& call)
     // Padding makes the write exact even if SVF classifies this as STRCPY.
     if (name == "wcsncpy")
         return CallRule{0, 1, 2, false, true, true};
+    if (annotated("STRLEN"))
+        return CallRule{std::nullopt, 0, std::nullopt};
     if (annotated("STRCPY") || annotated("STRCAT"))
         return CallRule{0, 1, std::nullopt};
     if (annotated("MEMSET"))
@@ -66,7 +68,8 @@ inline std::vector<MemoryAccess> memoryAccesses(const ICFG& icfg)
             if (const auto rule = memoryCall(*call))
             {
                 const auto& callee = call->getCalledFunction()->getName();
-                result.push_back({node, nullptr, "call-write", rule, callee});
+                if (rule->destination)
+                    result.push_back({node, nullptr, "call-write", rule, callee});
                 if (rule->source)
                     result.push_back({node, nullptr, "call-read", rule, callee});
             }
